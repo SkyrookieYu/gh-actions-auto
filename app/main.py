@@ -1,5 +1,5 @@
 import jwt
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 
 app = FastAPI()
 
@@ -20,12 +20,14 @@ def health():
 
 @app.get("/users")
 def list_users(request: Request):
-    # BUG: This directly accesses the header and calls jwt.decode without
-    # checking if the header exists first. When Authorization is missing,
-    # header.split() raises AttributeError → 500 instead of 401.
     header = request.headers.get("Authorization")
-    scheme, token = header.split(" ", 1)
-    user = get_current_user(token)
+    if not header or not header.startswith("Bearer "):
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    token = header.split(" ", 1)[1]
+    try:
+        user = get_current_user(token)
+    except Exception:
+        raise HTTPException(status_code=401, detail="Invalid token")
 
     # Fake user list (only accessible to authenticated users)
     return {
